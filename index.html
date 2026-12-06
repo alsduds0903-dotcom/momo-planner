@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MOMO" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>MOMO — AI 스마트 플래너</title>
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/6134/6134346.png" />
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/6134/6134346.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <style>
+    * { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #F8FAFC; color: #0F172A; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-4px); } }
+    .momo-float { animation: float 3s ease-in-out infinite; }
+    @keyframes slideDown { from { transform: translate(-50%, -120%); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+    .island-alert { animation: slideDown 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes highlightPulse { 0% { background-color: #EEF2FF; } 100% { background-color: #FFFFFF; } }
+    .new-task-flash { animation: highlightPulse 1.5s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center selection:bg-indigo-100">
+
+  <div id="islandBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md bg-slate-950/95 backdrop-blur-md text-white px-4 py-3.5 rounded-3xl shadow-2xl border border-slate-800 island-alert cursor-pointer" onclick="hideBanner()">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center shrink-0">
+        <div class="w-4 h-4 rounded-full bg-indigo-400 shadow-[0_0_12px_#818cf8]"></div>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">MOMO AI 알림</span>
+          <span class="text-[11px] text-slate-400">방금 전</span>
+        </div>
+        <p id="bannerText" class="text-sm font-medium text-white truncate mt-0.5">할 일을 시작할 시간이에요.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="w-full max-w-md px-5 pt-6 pb-24 flex flex-col gap-5">
+    <header class="flex items-center justify-between">
+      <div>
+        <span class="text-xs font-semibold text-indigo-600 tracking-tight">MOMO PLANNER</span>
+        <h1 id="todayHeader" class="text-xl font-bold tracking-tight text-slate-900 mt-0.5">오늘의 일정</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openInstallModal()" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-95 transition flex items-center gap-1.5 shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          앱 설치·알람
+        </button>
+        <div class="px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold flex items-center gap-1">
+          <span>🔥</span>
+          <span id="streakCount">1</span>일
+        </div>
+      </div>
+    </header>
+
+    <section class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs transition-all">
+      <div class="flex items-center gap-4">
+        <div onclick="cycleMomoMood()" class="relative w-16 h-16 shrink-0 cursor-pointer select-none momo-float" title="모모를 터치해 보세요">
+          <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-sm">
+            <path d="M22 36 L16 14 L38 26 Z" fill="#0F172A"/>
+            <path d="M78 36 L84 14 L62 26 Z" fill="#0F172A"/>
+            <path d="M24 33 L20 19 L34 27 Z" fill="#6366F1"/>
+            <path d="M76 33 L80 19 L66 27 Z" fill="#6366F1"/>
+            <rect x="16" y="24" width="68" height="58" rx="28" fill="#0F172A"/>
+            <rect x="24" y="34" width="52" height="36" rx="18" fill="#1E293B"/>
+            <g id="momoEyes">
+              <circle cx="39" cy="51" r="5" fill="#38BDF8"/>
+              <circle cx="61" cy="51" r="5" fill="#38BDF8"/>
+              <circle cx="40.5" cy="49.5" r="1.5" fill="#FFFFFF"/>
+              <circle cx="62.5" cy="49.5" r="1.5" fill="#FFFFFF"/>
+            </g>
+            <path d="M47 59 Q50 62 53 59" stroke="#94A3B8" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+          </svg>
+          <span id="momoBadge" class="absolute -bottom-1 -right-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100">AI</span>
+        </div>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold text-slate-400">AI 코치 모모</span>
+            <span id="progressText" class="text-xs font-bold text-indigo-600">0% 달성</span>
+          </div>
+          <p id="momoMessage" class="text-[14px] leading-snug font-medium text-slate-800">
+            "3일 뒤 발표 준비"처럼 날짜를 먼저 적고 할 일을 입력해 보세요.
+          </p>
+        </div>
+      </div>
+
+      <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-4">
+        <div id="progressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-slate-100">
+        <button onclick="nudgeUser('gentle')" class="py-2 px-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition active:scale-95">
+          ✨ 다정한 응원
+        </button>
+        <button onclick="nudgeUser('spicy')" class="py-2 px-2 rounded-xl bg-slate-50 hover:bg-rose-50 hover:text-rose-600 text-xs font-medium text-slate-700 transition active:scale-95">
+          🔥 듀오식 자극
+        </button>
+        <button onclick="triggerPushTest()" class="py-2 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-600 transition active:scale-95">
+          🔔 알림 테스트
+        </button>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+      <div class="flex items-center justify-between mb-2 px-1">
+        <span class="text-xs font-semibold text-slate-500">AI 자연어 일정 등록</span>
+        <span id="aiParsePreview" class="text-[11px] font-medium text-indigo-600">언제 할 일인지 먼저 적어보세요</span>
+      </div>
+
+      <div class="flex items-center gap-2 bg-slate-50 rounded-2xl px-3.5 py-2.5 border border-slate-200/70 focus-within:border-indigo-500 focus-within:bg-white transition">
+        <input
+          id="taskInput"
+          type="text"
+          placeholder="예: 3일 뒤 오후 2시 치과 예약하기"
+          class="flex-1 bg-transparent text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
+          oninput="previewNaturalInput(this.value)"
+          onkeydown="handleInputKeydown(event)"
+        />
+        <button type="button" onclick="addSmartTask()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition active:scale-95 shrink-0 cursor-pointer">
+          AI 등록
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between mt-2.5 px-1">
+        <div class="flex items-center gap-1.5 text-[11px] text-slate-400">
+          <span>날짜 자동 인식</span>
+          <span>·</span>
+          <button type="button" onclick="breakdownCurrentInput()" class="text-slate-600 font-medium hover:text-indigo-600 underline underline-offset-2">
+            3단계로 작게 쪼개기
+          </button>
+        </div>
+        <label class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 cursor-pointer select-none">
+          <input id="autoNudgeToggle" type="checkbox" checked class="accent-indigo-600 rounded" onchange="toggleAutoNudge()" />
+          <span>AI 리마인드</span>
+        </label>
+      </div>
+    </section>
+
+    <div class="flex items-center justify-between px-1">
+      <div class="flex items-center gap-1.5 bg-slate-200/60 p-1 rounded-xl">
+        <button type="button" onclick="setFilter('all')" id="tab-all" class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition">전체</button>
+        <button type="button" onclick="setFilter('today')" id="tab-today" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">오늘</button>
+        <button type="button" onclick="setFilter('upcoming')" id="tab-upcoming" class="px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">예정</button>
+      </div>
+      <span id="remainingCount" class="text-xs font-medium text-slate-400">남은 할 일 0개</span>
+    </div>
+
+    <main id="taskList" class="flex flex-col gap-2.5"></main>
+  </div>
+
+  <div id="installModal" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" onclick="if(event.target===this) closeInstallModal()">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider">iOS & Android Guide</span>
+        <button type="button" onclick="closeInstallModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 text-sm flex items-center justify-center">✕</button>
+      </div>
+      <h2 class="text-lg font-bold text-slate-900">스마트폰 홈 화면 앱 설치 & 알람</h2>
+      <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+        아이폰과 안드로이드 모두 <strong>홈 화면에 추가</strong>하면 일반 앱처럼 아이콘이 생성되고 푸시 알림을 받을 수 있습니다.
+      </p>
+
+      <div class="mt-4 space-y-2.5 bg-slate-50 p-4 rounded-2xl text-xs text-slate-700">
+        <div class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
+          <p><strong>아이폰(사파리):</strong> 하단 <strong>공유(네모+화살표)</strong> → <strong>'홈 화면에 추가'</strong></p>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] font-bold flex items-center justify-center shrink-0">2</span>
+          <p><strong>안드로이드(크롬):</strong> 우측 상단 <strong>메뉴(⋮)</strong> → <strong>'앱 설치'</strong></p>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">3</span>
+          <p><strong>100% 정시 기본 알람:</strong> 각 일정 카드 오른쪽의 <strong>📅 알람저장</strong> 버튼을 누르면 폰 기본 캘린더에 알람이 자동 등록됩니다.</p>
+        </div>
+      </div>
+
+      <div class="mt-5 flex gap-2">
+        <button type="button" onclick="requestBrowserNotification()" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition active:scale-95">
+          푸시 알림 권한 켜기
+        </button>
+        <button type="button" onclick="closeInstallModal()" class="px-4 py-3 rounded-2xl bg-slate-100 text-slate-700 text-xs font-semibold">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+
+    function toISODate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDisplayDate(dateObj, relativeLabel = '') {
+      const m = dateObj.getMonth() + 1;
+      const d = dateObj.getDate();
+      const dayName = DAY_NAMES[dateObj.getDay()];
+      return relativeLabel ? `${relativeLabel} · ${m}월 ${d}일(${dayName})` : `${m}월 ${d}일(${dayName})`;
+    }
+
+    function updateHeaderDate() {
+      const now = new Date();
+      document.getElementById('todayHeader').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일 (${DAY_NAMES[now.getDay()]})`;
+    }
+
+    const STORAGE_KEY = 'momo_planner_v4';
+    let state = {
+      streak: 3,
+      filter: 'all',
+      lastAddedId: null,
+      tasks: [
+        {
+          id: 101,
+          title: '영어 단어 15개 복습하기',
+          isoDate: toISODate(new Date()),
+          dateLabel: formatDisplayDate(new Date(), '오늘'),
+          timeLabel: '오후 8:00',
+          hour24: 20,
+          minute: 0,
+          category: '학습',
+          done: false
+        }
+      ]
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && Array.isArray(saved.tasks)) {
+        state = { ...state, ...saved };
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function parseKoreanNaturalTask(rawText) {
+      let text = rawText.trim();
+      const now = new Date();
+      let targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let relativeLabel = '오늘';
+      let dateMatched = false;
+
+      const relDayMatch = text.match(/(?:^|\s)(\d+)\s*일\s*(?:뒤|후)(?:에|까지|쯤|부터)?/);
+      if (relDayMatch) {
+        const addDays = parseInt(relDayMatch[1], 10);
+        targetDate.setDate(targetDate.getDate() + addDays);
+        relativeLabel = `${addDays}일 뒤`;
+        text = text.replace(relDayMatch[0], ' ');
+        dateMatched = true;
+      }
+
+      const relWeekMatch = !dateMatched && text.match(/(?:^|\s)(\d+)\s*주\s*(?:뒤|후)(?:에|까지)?/);
+      if (relWeekMatch) {
+        const addWeeks = parseInt(relWeekMatch[1], 10);
+        targetDate.setDate(targetDate.getDate() + addWeeks * 7);
+        relativeLabel = `${addWeeks}주 뒤`;
+        text = text.replace(relWeekMatch[0], ' ');
+        dateMatched = true;
+      }
+
+      if (!dateMatched) {
+        const wordPatterns = [
+          { regex: /(?:^|\s)오늘(?:에|까지)?(?=\s|$)/, days: 0, label: '오늘' },
+          { regex: /(?:^|\s)내일모레(?:에|까지)?(?=\s|$)/, days: 2, label: '모레' },
+          { regex: /(?:^|\s)내일(?:에|까지)?(?=\s|$)/, days: 1, label: '내일' },
+          { regex: /(?:^|\s)모레(?:에|까지)?(?=\s|$)/, days: 2, label: '모레' },
+          { regex: /(?:^|\s)글피(?:에|까지)?(?=\s|$)/, days: 3, label: '글피' },
+          { regex: /(?:^|\s)이틀\s*(?:뒤|후)(?:에|까지)?/, days: 2, label: '이틀 뒤' },
+          { regex: /(?:^|\s)사흘\s*(?:뒤|후)(?:에|까지)?/, days: 3, label: '사흘 뒤' },
+          { regex: /(?:^|\s)나흘\s*(?:뒤|후)(?:에|까지)?/, days: 4, label: '나흘 뒤' }
+        ];
+        for (const wp of wordPatterns) {
+          const m = text.match(wp.regex);
+          if (m) {
+            targetDate.setDate(targetDate.getDate() + wp.days);
+            relativeLabel = wp.label;
+            text = text.replace(m[0], ' ');
+            dateMatched = true;
+            break;
+          }
+        }
+      }
+
+      if (!dateMatched) {
+        const weekdayMatch = text.match(/(?:^|\s)(다음\s*주|이번\s*주)?\s*(월|화|수|목|금|토|일)요일(?:에|까지)?/);
+        if (weekdayMatch) {
+          const prefix = (weekdayMatch[1] || '').replace(/\s+/g, '');
+          const targetDayIdx = DAY_NAMES.indexOf(weekdayMatch[2]);
+          const currentDayIdx = targetDate.getDay();
+          let diff = targetDayIdx - currentDayIdx;
+          if (prefix === '다음주') {
+            diff += 7;
+          } else if (diff <= 0) {
+            diff += 7;
+          }
+          targetDate.setDate(targetDate.getDate() + diff);
+          relativeLabel = prefix === '다음주' ? `다음 주 ${weekdayMatch[2]}요일` : `${weekdayMatch[2]}요일`;
+          text = text.replace(weekdayMatch[0], ' ');
+          dateMatched = true;
+        }
+      }
+
+      if (!dateMatched) {
+        const explicitDateMatch = text.match(/(?:^|\s)(\d{1,2})월\s*(\d{1,2})일(?:에|까지)?/);
+        if (explicitDateMatch) {
+          const m = parseInt(explicitDateMatch[1], 10) - 1;
+          const d = parseInt(explicitDateMatch[2], 10);
+          targetDate = new Date(now.getFullYear(), m, d);
+          if (targetDate < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+            targetDate.setFullYear(now.getFullYear() + 1);
+          }
+          relativeLabel = '';
+          text = text.replace(explicitDateMatch[0], ' ');
+          dateMatched = true;
+        }
+      }
+
+      let timeLabel = '알림 예정';
+      let hour24 = 9;
+      let minute = 0;
+
+      const timeMatch = text.match(/(오전|오후|저녁|밤|아침|새벽)?\s*(\d{1,2})시(?:\s*(반|\d{1,2}분))?(?:에|까지|쯤)?/);
+      if (timeMatch) {
+        const period = timeMatch[1] || '';
+        let h = parseInt(timeMatch[2], 10);
+        const minPart = timeMatch[3] || '';
+        minute = minPart === '반' ? 30 : (minPart ? parseInt(minPart, 10) : 0);
+
+        if ((period === '오후' || period === '저녁' || period === '밤') && h < 12) {
+          hour24 = h + 12;
+        } else if ((period === '오전' || period === '아침' || period === '새벽') && h === 12) {
+          hour24 = 0;
+        } else {
+          hour24 = h;
+        }
+
+        const displayPeriod = period || (h >= 12 ? '오후' : '오전');
+        const displayHour = h > 12 ? h - 12 : h;
+        const minStr = minute > 0 ? ` ${minute}분` : '';
+        timeLabel = `${displayPeriod} ${displayHour}시${minStr}`;
+        text = text.replace(timeMatch[0], ' ');
+      }
+
+      let cleanTitle = text.replace(/\s+/g, ' ').replace(/^(에|부터|까지)\s+/, '').trim();
+      if (!cleanTitle) cleanTitle = rawText.trim();
+
+      let category = '일반';
+      if (/숙제|공부|영어|수학|단어|강의|독서|시험|발표|과제/.test(cleanTitle)) category = '학습';
+      else if (/운동|헬스|러닝|스트레칭|산책|요가/.test(cleanTitle)) category = '건강';
+      else if (/회의|보고서|미팅|메일|업무|기획|출근/.test(cleanTitle)) category = '업무';
+      else if (/병원|치과|약|예약|청소|장보기|결제/.test(cleanTitle)) category = '생활';
+
+      return {
+        title: cleanTitle,
+        isoDate: toISODate(targetDate),
+        dateLabel: formatDisplayDate(targetDate, relativeLabel),
+        timeLabel,
+        hour24,
+        minute,
+        category
+      };
+    }
+
+    function previewNaturalInput(val) {
+      const previewEl = document.getElementById('aiParsePreview');
+      if (!val.trim()) {
+        previewEl.textContent = '언제 할 일인지 먼저 적어보세요';
+        return;
+      }
+      const parsed = parseKoreanNaturalTask(val);
+      previewEl.textContent = `📅 ${parsed.dateLabel} · ${parsed.timeLabel} → "${parsed.title}"`;
+    }
+
+    function handleInputKeydown(event) {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        addSmartTask();
+      }
+    }
+
+    function addSmartTask() {
+      const input = document.getElementById('taskInput');
+      const raw = input.value.trim();
+      if (!raw) {
+        input.focus();
+        showBanner('할 일을 먼저 입력해 주세요.');
+        return;
+      }
+
+      const parsed = parseKoreanNaturalTask(raw);
+      const todayISO = toISODate(new Date());
+      const newId = Date.now();
+
+      state.tasks.unshift({
+        id: newId,
+        title: parsed.title,
+        isoDate: parsed.isoDate,
+        dateLabel: parsed.dateLabel,
+        timeLabel: parsed.timeLabel,
+        hour24: parsed.hour24,
+        minute: parsed.minute,
+        category: parsed.category,
+        done: false
+      });
+
+      state.lastAddedId = newId;
+      if (parsed.isoDate > todayISO && state.filter === 'today') {
+        state.filter = 'upcoming';
+      } else if (parsed.isoDate === todayISO && state.filter === 'upcoming') {
+        state.filter = 'today';
+      }
+
+      input.value = '';
+      document.getElementById('aiParsePreview').textContent = '언제 할 일인지 먼저 적어보세요';
+      saveState();
+      render();
+      setMomoMood('happy', `[${parsed.dateLabel}] "${parsed.title}" 등록 완료! 시간에 맞춰 알려드릴게요.`);
+    }
+
+    function downloadCalendarAlarm(id) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+
+      const dateParts = task.isoDate.split('-');
+      const y = dateParts[0];
+      const m = dateParts[1];
+      const d = dateParts[2];
+      const hh = String(task.hour24 || 9).padStart(2, '0');
+      const mm = String(task.minute || 0).padStart(2, '0');
+      const endHh = String(Math.min((task.hour24 || 9) + 1, 23)).padStart(2, '0');
+
+      const dtStart = `${y}${m}${d}T${hh}${mm}00`;
+      const dtEnd = `${y}${m}${d}T${endHh}${mm}00`;
+
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//MOMO AI Planner//KO',
+        'BEGIN:VEVENT',
+        `DTSTART:${dtStart}`,
+        `DTEND:${dtEnd}`,
+        `SUMMARY:[MOMO] ${task.title}`,
+        'DESCRIPTION:MOMO AI 스마트 플래너에서 등록된 일정입니다.',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT10M',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${task.title} 10분 전입니다!`,
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `momo-${task.isoDate}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showBanner('폰 기본 캘린더에 10분 전 알람이 포함된 일정 파일을 열었습니다.');
+    }
+
+    function breakdownCurrentInput() {
+      const input = document.getElementById('taskInput');
+      const raw = input.value.trim();
+      if (!raw) {
+        showBanner('쪼갤 목표를 먼저 입력창에 적어주세요.');
+        input.focus();
+        return;
+      }
+
+      const parsed = parseKoreanNaturalTask(raw);
+      const steps = [
+        `[1단계] ${parsed.title} 자료 펴고 5분 준비하기`,
+        `[2단계] ${parsed.title} 핵심 부분 15분 집중 실행`,
+        `[3단계] ${parsed.title} 마무리 점검 및 완료 체크`
+      ];
+
+      steps.reverse().forEach((stepTitle, idx) => {
+        state.tasks.unshift({
+          id: Date.now() + idx + 1,
+          title: stepTitle,
+          isoDate: parsed.isoDate,
+          dateLabel: parsed.dateLabel,
+          timeLabel: parsed.timeLabel,
+          hour24: parsed.hour24,
+          minute: parsed.minute,
+          category: parsed.category,
+          done: false
+        });
+      });
+
+      input.value = '';
+      document.getElementById('aiParsePreview').textContent = '언제 할 일인지 먼저 적어보세요';
+      saveState();
+      render();
+      setMomoMood('happy', `부담을 줄이기 위해 "${parsed.title}" 일정을 3단계로 나누어 등록했어요.`);
+    }
+
+    function toggleTask(id) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      task.done = !task.done;
+      saveState();
+      render();
+
+      if (task.done) {
+        const left = state.tasks.filter(t => !t.done).length;
+        if (left === 0) {
+          state.streak += 1;
+          saveState();
+          render();
+          setMomoMood('happy', `모든 일정을 완수했어요! 연속 달성 기록이 ${state.streak}일로 늘었습니다.`);
+        } else {
+          setMomoMood('happy', `"${task.title}" 완료! 남은 ${left}개도 가볍게 끝내볼까요?`);
+        }
+      }
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      render();
+    }
+
+    function setFilter(filterName) {
+      state.filter = filterName;
+      saveState();
+      render();
+    }
+
+    function setMomoMood(mood, customMsg) {
+      const eyes = document.getElementById('momoEyes');
+      const badge = document.getElementById('momoBadge');
+      const msgEl = document.getElementById('momoMessage');
+
+      if (mood === 'spicy') {
+        eyes.innerHTML = `
+          <path d="M33 48 L44 52 L33 54 Z" fill="#FB7185"/>
+          <path d="M67 48 L56 52 L67 54 Z" fill="#FB7185"/>
+        `;
+        badge.textContent = '자극';
+        badge.className = 'absolute -bottom-1 -right-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200';
+      } else if (mood === 'happy') {
+        eyes.innerHTML = `
+          <path d="M34 52 Q39 45 44 52" stroke="#34D399" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+          <path d="M56 52 Q61 45 66 52" stroke="#34D399" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+        `;
+        badge.textContent = '완료';
+        badge.className = 'absolute -bottom-1 -right-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200';
+      } else {
+        eyes.innerHTML = `
+          <circle cx="39" cy="51" r="5" fill="#38BDF8"/>
+          <circle cx="61" cy="51" r="5" fill="#38BDF8"/>
+          <circle cx="40.5" cy="49.5" r="1.5" fill="#FFFFFF"/>
+          <circle cx="62.5" cy="49.5" r="1.5" fill="#FFFFFF"/>
+        `;
+        badge.textContent = 'AI';
+        badge.className = 'absolute -bottom-1 -right-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100';
+      }
+
+      if (customMsg) msgEl.textContent = customMsg;
+    }
+
+    let moodIndex = 0;
+    function cycleMomoMood() {
+      const moods = ['normal', 'happy', 'spicy'];
+      moodIndex = (moodIndex + 1) % moods.length;
+      nudgeUser(moods[moodIndex] === 'spicy' ? 'spicy' : 'gentle');
+    }
+
+    function nudgeUser(tone) {
+      const pending = state.tasks.filter(t => !t.done);
+      const target = pending[0];
+
+      if (!target) {
+        setMomoMood('happy', '현재 밀린 할 일이 하나도 없어요. 여유로운 시간을 즐기세요!');
+        return;
+      }
+
+      if (tone === 'spicy') {
+        const spicyLines = [
+          `[${target.dateLabel}] "${target.title}" 아직 그대로네요. 지금 5분만 시작해 볼까요?`,
+          `연속 ${state.streak}일 달성 기록이 위태로워요! "${target.title}"부터 바로 해치워요.`,
+          `미루는 습관은 모모가 제일 싫어해요. "${target.title}" 지금 바로 시작!`
+        ];
+        const line = spicyLines[Math.floor(Math.random() * spicyLines.length)];
+        setMomoMood('spicy', line);
+        showBanner(line);
+      } else {
+        const gentleLines = [
+          `[${target.dateLabel}] "${target.title}" 일정이 기다리고 있어요. 천천히 시작해 봐요!`,
+          `작은 시작이 가장 중요해요. "${target.title}" 딱 5분만 집중해 볼까요?`
+        ];
+        const line = gentleLines[Math.floor(Math.random() * gentleLines.length)];
+        setMomoMood('normal', line);
+        showBanner(line);
+      }
+    }
+
+    let bannerTimer = null;
+    function showBanner(text) {
+      const banner = document.getElementById('islandBanner');
+      document.getElementById('bannerText').textContent = text;
+      banner.classList.remove('hidden');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => banner.classList.add('hidden'), 4200);
+    }
+
+    function hideBanner() {
+      document.getElementById('islandBanner').classList.add('hidden');
+    }
+
+    async function requestBrowserNotification() {
+      if (!('Notification' in window)) {
+        showBanner('이 브라우저는 웹 푸시를 지원하지 않습니다. 홈 화면 추가 후 이용해 주세요.');
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission === 'granted') {
+        showBanner('푸시 알림이 활성화되었습니다! 이제 기기 알림을 받을 수 있어요.');
+        new Notification('MOMO AI 플래너', {
+          body: '실시간 일정 알림이 성공적으로 연결되었습니다!',
+          icon: 'https://cdn-icons-png.flaticon.com/512/6134/6134346.png'
+        });
+      } else {
+        showBanner('알림 권한이 차단되어 있습니다. 스마트폰 설정에서 알림을 허용해 주세요.');
+      }
+    }
+
+    function triggerPushTest() {
+      const pending = state.tasks.filter(t => !t.done);
+      const msg = pending.length > 0
+        ? `[${pending[0].dateLabel}] "${pending[0].title}" 진행할 시간이에요!`
+        : '오늘 예정된 모든 할 일을 완료했습니다!';
+
+      showBanner(msg);
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('MOMO AI 일정 알림', {
+          body: msg,
+          icon: 'https://cdn-icons-png.flaticon.com/512/6134/6134346.png'
+        });
+      }
+    }
+
+    let nudgeInterval = null;
+    function toggleAutoNudge() {
+      const enabled = document.getElementById('autoNudgeToggle').checked;
+      clearInterval(nudgeInterval);
+      if (enabled) {
+        nudgeInterval = setInterval(() => {
+          const pending = state.tasks.filter(t => !t.done);
+          if (pending.length > 0) nudgeUser('gentle');
+        }, 45000);
+      }
+    }
+
+    function openInstallModal() { document.getElementById('installModal').classList.remove('hidden'); }
+    function closeInstallModal() { document.getElementById('installModal').classList.add('hidden'); }
+
+    function render() {
+      document.getElementById('streakCount').textContent = state.streak;
+
+      const total = state.tasks.length;
+      const doneCount = state.tasks.filter(t => t.done).length;
+      const percent = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+      document.getElementById('progressText').textContent = `${percent}% 달성`;
+      document.getElementById('progressBar').style.width = `${percent}%`;
+      document.getElementById('remainingCount').textContent = `남은 할 일 ${total - doneCount}개`;
+
+      ['all', 'today', 'upcoming'].forEach(tab => {
+        const el = document.getElementById(`tab-${tab}`);
+        if (state.filter === tab) {
+          el.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition';
+        } else {
+          el.className = 'px-3 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+
+      const todayISO = toISODate(new Date());
+      const filtered = state.tasks.filter(t => {
+        if (state.filter === 'today') return t.isoDate === todayISO;
+        if (state.filter === 'upcoming') return t.isoDate > todayISO;
+        return true;
+      });
+
+      const listEl = document.getElementById('taskList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 border border-slate-200/70 text-center">
+            <p class="text-sm font-medium text-slate-500">해당 탭에 등록된 일정이 없습니다.</p>
+            <p class="text-xs text-slate-400 mt-1">위 입력창에 "3일 뒤 회의 준비"처럼 입력해 보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(task => {
+        const isFuture = task.isoDate > todayISO;
+        const isJustAdded = task.id === state.lastAddedId;
+        return `
+          <div class="group bg-white rounded-2xl p-4 border ${isJustAdded ? 'border-indigo-300 new-task-flash' : 'border-slate-200/80'} shadow-2xs flex items-center gap-3 transition hover:border-slate-300">
+            <button type="button" onclick="toggleTask(${task.id})" class="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition ${task.done ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 hover:border-indigo-500'}">
+              ${task.done ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </button>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-1 flex-wrap">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${isFuture ? 'bg-indigo-50 text-indigo-600' : 'bg-emerald-50 text-emerald-700'}">📅 ${task.dateLabel}</span>
+                <span class="text-[11px] font-medium text-slate-500">⏰ ${task.timeLabel}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500">${task.category}</span>
+              </div>
+              <p class="text-sm font-medium ${task.done ? 'line-through text-slate-400' : 'text-slate-800'} break-words">${task.title}</p>
+            </div>
+            <button type="button" onclick="downloadCalendarAlarm(${task.id})" class="px-2 py-1 rounded-lg bg-slate-50 hover:bg-indigo-50 text-[11px] font-semibold text-slate-600 hover:text-indigo-600 border border-slate-200/70 shrink-0 transition" title="폰 기본 캘린더에 정시 알람 등록">
+              📅 알람저장
+            </button>
+            <button type="button" onclick="deleteTask(${task.id})" class="text-slate-300 hover:text-rose-500 text-xs px-1 transition" title="삭제">✕</button>
+          </div>
+        `;
+      }).join('');
+
+      state.lastAddedId = null;
+    }
+
+    updateHeaderDate();
+    render();
+    toggleAutoNudge();
+  </script>
+</body>
+</html>
