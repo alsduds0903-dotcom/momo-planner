@@ -1,0 +1,17 @@
+{
+  "name": "MOMO — 스마트 플래너",
+  "short_name": "MOMO",
+  "start_url": "/momo-planner/",
+  "scope": "/momo-planner/",
+  "display": "standalone",
+  "background_color": "#F2F2F7",
+  "theme_color": "#F2F2F7",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2693/2693507.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
